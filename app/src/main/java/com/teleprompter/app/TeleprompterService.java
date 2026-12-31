@@ -33,6 +33,8 @@ public class TeleprompterService extends Service {
     public static final String KEY_TEXT = "script";
     public static final String KEY_FONT = "font_size";
     public static final String KEY_SPEED = "speed";
+    public static final String KEY_CTRL_X = "control_x";
+    public static final String KEY_CTRL_Y = "control_y";
 
     public static final int MIN_FONT = 16;
     public static final int MAX_FONT = 96;
@@ -344,13 +346,17 @@ public class TeleprompterService extends Service {
         controlBar.setPadding(dp(6), dp(4), dp(6), dp(4));
 
         addGripLabel(controlBar);
-        playButton = addControlButton("暂停", v -> togglePlay());
+        playButton = addControlButton("开始", v -> togglePlay());
         addControlButton("字−", v -> changeFont(-2));
         addControlButton("字+", v -> changeFont(2));
         addControlButton("慢", v -> changeSpeed(-10));
         addControlButton("快", v -> changeSpeed(10));
         addControlButton("关闭", v -> stopSelf());
 
+        // Restore the control bar position saved by a previous drag, if any.
+        final boolean restorePosition = prefs.contains(KEY_CTRL_X) && prefs.contains(KEY_CTRL_Y);
+        final int savedX = prefs.getInt(KEY_CTRL_X, 0);
+        final int savedY = prefs.getInt(KEY_CTRL_Y, 0);
         controlLayoutParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -359,8 +365,8 @@ public class TeleprompterService extends Service {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         controlLayoutParams.gravity = Gravity.TOP | Gravity.START;
-        controlLayoutParams.x = 0;
-        controlLayoutParams.y = Math.max(0, screenHeight - dp(140));
+        controlLayoutParams.x = restorePosition ? savedX : 0;
+        controlLayoutParams.y = restorePosition ? savedY : Math.max(0, screenHeight - dp(140));
 
         try {
             windowManager.addView(controlBar, controlLayoutParams);
@@ -373,11 +379,21 @@ public class TeleprompterService extends Service {
             if (controlBar == null || controlLayoutParams == null) {
                 return;
             }
-            controlLayoutParams.x = Math.max(0, (screenWidth - controlBar.getWidth()) / 2);
+            int maxX = Math.max(0, screenWidth - controlBar.getWidth());
+            int maxY = Math.max(0, screenHeight - controlBar.getHeight());
+            if (restorePosition) {
+                // Clamp to the current screen in case resolution/orientation changed.
+                controlLayoutParams.x = clamp(savedX, 0, maxX);
+                controlLayoutParams.y = clamp(savedY, 0, maxY);
+            } else {
+                controlLayoutParams.x = Math.max(0, (screenWidth - controlBar.getWidth()) / 2);
+                controlLayoutParams.y = clamp(controlLayoutParams.y, 0, maxY);
+            }
             try {
                 windowManager.updateViewLayout(controlBar, controlLayoutParams);
             } catch (Exception ignored) {
             }
+            saveControlPosition();
         });
 
         overlaysShown = true;
@@ -388,18 +404,23 @@ public class TeleprompterService extends Service {
         if (textView == null) {
             return;
         }
-        textView.setText(script);
+        // Two blank lines at the very beginning give the speaker a moment to prepare
+        // before the first words scroll into view.
+        textView.setText("\n\n" + script);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSp);
         if (resetScroll) {
+            // Always open at the very beginning and stay paused until the user taps "开始".
             offsetPx = 0f;
             lastFrameNanos = 0L;
             textView.setTranslationY(0f);
-            playing = true;
+            playing = false;
             if (playButton != null) {
-                playButton.setText("暂停");
+                playButton.setText("开始");
             }
+            Choreographer.getInstance().removeFrameCallback(frameCallback);
+        } else {
+            startScrolling();
         }
-        startScrolling();
     }
 
     private void startScrolling() {
@@ -413,7 +434,7 @@ public class TeleprompterService extends Service {
     private void togglePlay() {
         playing = !playing;
         if (playButton != null) {
-            playButton.setText(playing ? "暂停" : "播放");
+            playButton.setText(playing ? "暂停" : "开始");
         }
         if (playing) {
             lastFrameNanos = 0L;
@@ -458,6 +479,16 @@ public class TeleprompterService extends Service {
         params.rightMargin = dp(2);
         controlBar.addView(button, params);
         return button;
+    }
+
+    private void saveControlPosition() {
+        if (controlLayoutParams == null) {
+            return;
+        }
+        prefs.edit()
+                .putInt(KEY_CTRL_X, controlLayoutParams.x)
+                .putInt(KEY_CTRL_Y, controlLayoutParams.y)
+                .apply();
     }
 
     private void addGripLabel(LinearLayout parent) {
@@ -574,6 +605,7 @@ public class TeleprompterService extends Service {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     dragging = false;
+                    saveControlPosition();
                     return true;
                 default:
                     return true;

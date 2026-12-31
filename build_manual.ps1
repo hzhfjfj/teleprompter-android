@@ -23,7 +23,7 @@ if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 
 & "$bt\aapt2.exe" link -o "$bd\base-unsigned.apk" -I $ajar --manifest "$bd\AndroidManifest.xml" `
     --java "$bd\gen" --min-sdk-version 26 --target-sdk-version 34 `
-    --version-code 3 --version-name 1.2.0 --auto-add-overlay "$bd\res.zip"
+    --version-code 6 --version-name 1.5.0 --auto-add-overlay "$bd\res.zip"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
 $srcs = Get-ChildItem "$proj\app\src\main\java", "$bd\gen" -Recurse -Filter '*.java' |
@@ -72,6 +72,6 @@ if ($LASTEXITCODE -ne 0) { throw 'apksigner verify failed' }
 $dist = Join-Path $proj 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $appName = ([char]0x63D0) + ([char]0x8BCD) + ([char]0x5668)
-$final = Join-Path $dist ($appName + '-v1.2.0.apk')
+$final = Join-Path $dist ($appName + '-v1.5.0.apk')
 Copy-Item "$bd\teleprompter-release.apk" $final -Force
 Write-Host "APK: $final"

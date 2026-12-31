@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences(TeleprompterService.PREFS, MODE_PRIVATE);
+        requestNotificationPermissionIfNeeded();
 
         scriptInput = findViewById(R.id.scriptInput);
         fontSeek = findViewById(R.id.fontSeek);
@@ -134,11 +135,6 @@ public class MainActivity extends Activity {
             openOverlaySettings();
             return;
         }
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
-        }
         prefs.edit()
                 .putString(TeleprompterService.KEY_TEXT, text)
                 .putInt(TeleprompterService.KEY_FONT, currentFont())
@@ -149,6 +145,17 @@ public class MainActivity extends Activity {
                 .setAction(TeleprompterService.ACTION_START);
         startForegroundService(intent);
         Toast.makeText(this, "提词已开始，切到系统相机拍摄吧", Toast.LENGTH_SHORT).show();
+        moveTaskToBack(true);
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+                && !prefs.getBoolean("asked_notifications", false)) {
+            prefs.edit().putBoolean("asked_notifications", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
+        }
     }
 
     private void stopPrompter() {
