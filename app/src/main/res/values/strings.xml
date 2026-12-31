@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">提词器</string>
+    <string name="notif_channel_name">提词器</string>
+    <string name="notif_channel_desc">悬浮提词运行通知</string>
+    <string name="notif_title">提词器正在运行</string>
+    <string name="notif_text">文字已悬浮显示，切到相机即可拍摄</string>
+</resources>
